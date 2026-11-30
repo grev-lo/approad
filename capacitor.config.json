@@ -1,5 +1,5 @@
 {
   "appId": "fr.mesdeplacements.app",
   "appName": "Mes déplacements",
-  "webDir": "./www"
+  "webDir": "www"
 }
