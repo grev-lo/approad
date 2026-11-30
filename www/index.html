@@ -1,1 +1,575 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mes déplacements</title>
+<script src="xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#eef1f4;--surface:#fff;--ink:#14202b;--muted:#5f6e7b;--line:#d5dce3;
+  --accent:#0b5c7a;--accent-ink:#fff;--danger:#b3261e;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#10171d;--surface:#1a242d;--ink:#e8eef3;--muted:#93a3b1;--line:#2c3945;
+    --accent:#4db3d6;--accent-ink:#06222c;--danger:#f2b8b5;color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#10171d;--surface:#1a242d;--ink:#e8eef3;--muted:#93a3b1;--line:#2c3945;
+  --accent:#4db3d6;--accent-ink:#06222c;--danger:#f2b8b5;color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Georgia,"Iowan Old Style",serif;line-height:1.4}
+main{max-width:520px;margin:0 auto;padding:16px}
+.total{background:var(--accent);color:var(--accent-ink);border-radius:14px;padding:20px 22px;margin-bottom:16px}
+.total small{display:block;font:500 14px system-ui,sans-serif;opacity:.85}
+.total strong{font-size:52px;line-height:1.1;font-variant-numeric:tabular-nums}
+.total span{font-size:22px;margin-left:6px}
+.total em{display:block;font:14px system-ui,sans-serif;opacity:.85;margin-top:4px;font-style:normal}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+label{display:block;font:600 14px system-ui,sans-serif;margin-bottom:4px}
+input,select{width:100%;font:17px system-ui,sans-serif;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);margin-bottom:12px}
+input[type=checkbox]{width:20px;height:20px;margin:0}
+.check{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.check label{margin:0}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:10px}
+.row>div{flex:1}
+button.add{width:100%;font:600 17px system-ui,sans-serif;padding:13px;border:0;border-radius:8px;background:var(--accent);color:var(--accent-ink);cursor:pointer}
+button.sec{width:100%;font:600 16px system-ui,sans-serif;padding:12px;border:2px solid var(--accent);border-radius:8px;background:none;color:var(--accent);cursor:pointer;margin-bottom:16px;display:none}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+li:last-child{border-bottom:0}
+.info{flex:1;min-width:0}
+.dest{font-weight:700;font-size:17px;overflow-wrap:anywhere}
+.date{font:13px system-ui,sans-serif;color:var(--muted)}
+.km{font:600 17px system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.km small{display:block;font:13px system-ui,sans-serif;color:var(--muted);font-weight:400}
+.del{border:0;background:none;color:var(--danger);font:22px system-ui,sans-serif;padding:6px 10px;cursor:pointer}
+.empty{color:var(--muted);font:15px system-ui,sans-serif;margin:0}
+.note{color:var(--muted);font:13px system-ui,sans-serif;margin:10px 0 0}
+h2{font-size:18px;margin:0 0 8px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:4px}
+.tab{flex:none;font:600 14px system-ui,sans-serif;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);cursor:pointer;margin:0}
+.tab[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.km.fuel,.km small.fuel{color:#c62828;font-weight:600}
+.km.gain,.km small.gain{color:#2e7d32;font-weight:600}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .km.fuel,:root:not([data-theme="light"]) .km small.fuel{color:#ff7b72}:root:not([data-theme="light"]) .km.gain,:root:not([data-theme="light"]) .km small.gain{color:#7ee787}}
+:root[data-theme="dark"] .km.fuel,:root[data-theme="dark"] .km small.fuel{color:#ff7b72}
+:root[data-theme="dark"] .km.gain,:root[data-theme="dark"] .km small.gain{color:#7ee787}
+.link{background:none;border:0;color:var(--accent);font:14px system-ui,sans-serif;text-decoration:underline;cursor:pointer;padding:0 0 12px;display:block}
+.nav{display:flex;gap:8px;margin-bottom:16px}
+.nav button{flex:1;font:600 16px system-ui,sans-serif;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);cursor:pointer}
+.nav button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.tot2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.tot2 strong{font-size:30px}
+.tbtn{width:100%;font:600 18px system-ui,sans-serif;padding:16px;border:2px solid var(--accent);border-radius:10px;background:none;color:var(--accent);cursor:pointer;margin-bottom:12px}
+.tbtn.on{background:var(--accent);color:var(--accent-ink)}
+.live{font:600 15px system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--muted);margin:0 0 12px;min-height:20px}
+[hidden]{display:none!important}
+.reset{background:none;border:0;color:var(--muted);font:14px system-ui,sans-serif;text-decoration:underline;cursor:pointer;display:block;margin:0 auto 16px}
+</style>
+</head>
+<body>
+<main>
+  <div class="nav" role="tablist">
+    <button type="button" id="navGen" role="tab">Général</button>
+    <button type="button" id="navKm" role="tab">Déplacements</button>
+  </div>
 
+  <div id="pageGen">
+    <div class="tabs" id="tmTabs" role="tablist"></div>
+    <section class="total">
+      <div class="tot2">
+        <div><small>Temps de route</small><strong id="tRoute">00:00:00</strong></div>
+        <div><small>Temps de travail</small><strong id="tWork">00:00:00</strong></div>
+      </div>
+      <em id="tmPeriod"></em>
+    </section>
+
+    <section class="box">
+      <h2>Chronomètre</h2>
+      <label for="tmSel">Destination</label>
+      <select id="tmSel"></select>
+      <p class="note" id="tmNoDest" hidden style="margin:-4px 0 12px">Ajoutez d'abord des destinations dans l'onglet Déplacements.</p>
+      <button class="tbtn" id="btnRoute" type="button"></button>
+      <button class="tbtn" id="btnWork" type="button"></button>
+      <p class="live" id="tmLive" aria-live="off"></p>
+    </section>
+
+    <section class="box">
+      <h2>Par destination</h2>
+      <p class="empty" id="tmEmpty">Aucun temps enregistré pour l'instant.</p>
+      <ul id="tmList"></ul>
+    </section>
+
+    <button class="reset" id="tmReset" type="button">Remettre les chronos à zéro</button>
+  </div>
+
+  <div id="pageKm" hidden>
+  <section class="total" aria-live="polite">
+    <small>Total parcouru</small>
+    <div><strong id="total">0</strong><span>km</span></div>
+    <em id="count">Aucun déplacement</em>
+  </section>
+
+  <section class="box">
+    <h2>Nouveau déplacement</h2>
+    <label for="destSel">Destination</label>
+    <select id="destSel"></select>
+    <input id="dest" type="text" placeholder="Nom de la nouvelle destination" autocomplete="off" style="display:none">
+    <button class="link" id="manage" type="button">Gérer les destinations</button>
+    <ul id="destMng" hidden style="margin-bottom:12px"></ul>
+    <div class="row">
+      <div>
+        <label for="km">Kilomètres</label>
+        <input id="km" type="number" inputmode="decimal" min="0" step="0.1" placeholder="0">
+      </div>
+      <div>
+        <label for="date">Date</label>
+        <input id="date" type="date">
+      </div>
+    </div>
+    <button class="add" id="add" type="button">Ajouter le déplacement</button>
+  </section>
+
+  <section class="box">
+    <h2>Total par mois</h2>
+    <p class="empty" id="emptyM">Aucun mois pour l'instant.</p>
+    <ul id="months"></ul>
+  </section>
+
+  <section class="box">
+    <h2>Indemnités kilométriques</h2>
+    <label for="price">Prix remboursé par km (€)</label>
+    <input id="price" type="number" inputmode="decimal" min="0" step="0.001" placeholder="Ex. 0,60">
+    <ul id="years"></ul>
+  </section>
+
+  <section class="box">
+    <h2>Historique</h2>
+    <button class="link" id="sortBtn" type="button"></button>
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <p class="note" id="periodInfo" style="margin:0 0 8px"></p>
+    <p class="empty" id="empty">Ajoutez votre premier déplacement ci-dessus.</p>
+    <ul id="list"></ul>
+  </section>
+
+  <section class="box">
+    <h2>Sauvegarde</h2>
+    <button class="sec" id="bkExp" type="button" style="display:block">Exporter la sauvegarde</button>
+    <button class="sec" id="bkCopy" type="button" style="display:block">Copier la sauvegarde</button>
+    <label for="bkFile">Importer un fichier de sauvegarde</label>
+    <input id="bkFile" type="file" accept=".json,application/json">
+    <label for="bkTxt">ou coller le texte de la sauvegarde</label>
+    <textarea id="bkTxt" rows="3" style="width:100%;font:14px system-ui,sans-serif;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);margin-bottom:12px"></textarea>
+    <button class="add" id="bkImp" type="button">Importer</button>
+    <p class="note" id="bkMsg" role="status">L’import remplace les données actuelles : déplacements, destinations, prix au km et chronos.</p>
+  </section>
+
+  <button class="sec" id="export" type="button">Exporter en Excel</button>
+  <button class="reset" id="reset" type="button">Tout effacer</button>
+  </div>
+</main>
+<script>
+(function(){
+  var KEY="deplacements-pro",CFG="deplacements-pro-cfg",DK="deplacements-pro-dests";
+  var trips=[],cfg={price:0},dests=[],selP="",dl=null,editing=null;
+  var TK="deplacements-pro-timer",tm={logs:[],run:null},tmSelP="";
+  
+  var $=function(id){return document.getElementById(id)};
+  function load(){
+    try{var r=localStorage.getItem(KEY);if(r){var d=JSON.parse(r);if(Array.isArray(d))trips=d;}}catch(e){trips=[];}
+    try{var c=localStorage.getItem(CFG);if(c){var o=JSON.parse(c);if(o&&typeof o.price==="number"&&o.price>=0)cfg={price:o.price,asc:!!o.asc};}}catch(e){}
+  }
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(trips));}catch(e){}}
+  function saveCfg(){try{localStorage.setItem(CFG,JSON.stringify(cfg));}catch(e){}}
+  function saveDests(){try{localStorage.setItem(DK,JSON.stringify({list:dests}));}catch(e){}}
+  function loadDests(){
+    var raw=null,migrate=true;
+    try{
+      var r=localStorage.getItem(DK);
+      if(r){var d=JSON.parse(r);
+        if(Array.isArray(d))raw=d;
+        else if(d&&Array.isArray(d.list)){raw=d.list;migrate=false;}}
+    }catch(e){raw=null;}
+    dests=(raw||[]).filter(function(x){return typeof x==="string";});
+    if(migrate){
+      trips.forEach(function(t){
+        if(!dests.some(function(d){return d.toLowerCase()===t.dest.toLowerCase();}))dests.push(t.dest);
+      });
+      saveDests();
+    }
+  }
+  function destList(){
+    var all=dests.slice();
+    var seen={},out=[];
+    all.forEach(function(d){var k=d.toLowerCase();if(!seen[k]){seen[k]=1;out.push(d);}});
+    return out.sort(function(a,b){return a.localeCompare(b,"fr");});
+  }
+  function syncNew(focus){
+    var n=$("destSel").value==="__new__";
+    $("dest").style.display=n?"block":"none";
+    if(n&&focus)$("dest").focus();
+  }
+  var editing=null,editVal="",confirming=null,mngErr="";
+  function renderManage(){
+    var ul=$("destMng");ul.innerHTML="";
+    if(mngErr){var er=document.createElement("li");er.className="date";er.style.color="var(--danger)";er.textContent=mngErr;ul.appendChild(er);}
+    if(!dests.length){var e=document.createElement("li");e.className="date";e.textContent="Aucune destination enregistrée.";ul.appendChild(e);return;}
+    function btn(txt,label,color,fn){
+      var b=document.createElement("button");b.className="del";b.type="button";b.textContent=txt;
+      b.setAttribute("aria-label",label);if(color)b.style.color=color;
+      if(txt.length>1)b.style.fontSize="16px";
+      b.onclick=fn;return b;
+    }
+    function doRename(d,nv){
+      nv=nv.trim();
+      if(!nv||nv===d){editing=null;mngErr="";renderManage();return;}
+      var clash=dests.some(function(x){return x!==d&&x.toLowerCase()===nv.toLowerCase();});
+      if(clash){editVal=nv;mngErr="Cette destination existe déjà.";renderManage();return;}
+      var cur=$("destSel").value;
+      dests=dests.map(function(x){return x===d?nv:x;});
+      trips.forEach(function(t){if(t.dest===d)t.dest=nv;});
+      tm.logs.forEach(function(l){if(l.d===d)l.d=nv;});if(tm.run&&tm.run.d===d)tm.run.d=nv;saveTm();
+      saveDests();save();editing=null;mngErr="";
+      fillSel(cur===d?nv:cur);render();
+    }
+    destList().forEach(function(d){
+      var li=document.createElement("li");
+      if(editing===d){
+        var inp=document.createElement("input");inp.type="text";inp.value=editVal;inp.style.margin="0";
+        inp.setAttribute("aria-label","Nouveau nom de la destination");
+        inp.oninput=function(){editVal=inp.value;};
+        li.appendChild(inp);
+        li.appendChild(btn("✓","Enregistrer le nouveau nom","var(--accent)",function(){doRename(d,inp.value);}));
+        li.appendChild(btn("✕","Annuler",null,function(){editing=null;mngErr="";renderManage();}));
+        ul.appendChild(li);
+        setTimeout(function(){inp.focus();},0);
+        return;
+      }
+      var n=document.createElement("div");n.className="info dest";n.textContent=d;
+      li.appendChild(n);
+      if(confirming===d){
+        var q=document.createElement("span");q.className="date";q.textContent="Supprimer ?";li.appendChild(q);
+        li.appendChild(btn("Oui","Confirmer la suppression","var(--danger)",function(){
+          var cur=$("destSel").value;
+          dests=dests.filter(function(x){return x!==d;});
+          confirming=null;saveDests();fillSel(cur);
+        }));
+        li.appendChild(btn("Non","Annuler",null,function(){confirming=null;renderManage();}));
+      }else{
+        li.appendChild(btn("✎","Modifier la destination "+d,"var(--accent)",function(){editing=d;editVal=d;confirming=null;mngErr="";renderManage();}));
+        li.appendChild(btn("×","Supprimer la destination "+d,null,function(){confirming=d;editing=null;mngErr="";renderManage();}));
+      }
+      ul.appendChild(li);
+    });
+  }
+  function fillSel(v){
+    var s=$("destSel");s.innerHTML="";
+    var list=destList();
+    function opt(val,txt){var o=document.createElement("option");o.value=val;o.textContent=txt;s.appendChild(o);}
+    opt("","Choisir une destination");
+    list.forEach(function(d){opt(d,d);});
+    opt("__new__","+ Nouvelle destination");
+    s.value=list.length?(v||""):"__new__";
+    if(s.selectedIndex<0)s.value=list.length?"":"__new__";
+    syncNew(false);
+    renderManage();
+    fillTmSel();
+  }
+  function loadTm(){try{var r=localStorage.getItem(TK);if(r){var o=JSON.parse(r);if(o&&Array.isArray(o.logs))tm.logs=o.logs;if(o&&o.run&&o.run.d&&o.run.t&&o.run.s)tm.run=o.run;}}catch(e){}}
+  function saveTm(){try{localStorage.setItem(TK,JSON.stringify(tm));}catch(e){}}
+  function pad(n){return String(n).padStart(2,"0");}
+  function dur(ms){var s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60);s=s%60;return pad(h)+":"+pad(m)+":"+pad(s);}
+  function fillTmSel(){
+    var s=$("tmSel"),cur=tm.run?tm.run.d:s.value;
+    s.innerHTML="";
+    var list=destList();
+    if(tm.run&&list.indexOf(tm.run.d)<0)list.push(tm.run.d);
+    var o=document.createElement("option");o.value="";o.textContent="Choisir une destination";s.appendChild(o);
+    list.forEach(function(d){var p=document.createElement("option");p.value=d;p.textContent=d;s.appendChild(p);});
+    s.value=list.indexOf(cur)>=0?cur:"";
+    $("tmNoDest").hidden=list.length>0;
+    renderTmTabs();renderTm();
+  }
+  function dateStr(ms){var d=new Date(ms);return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
+  function renderTmTabs(){
+    var set={};set[periodKey(today())]=1;
+    tm.logs.forEach(function(l){set[periodKey(dateStr(l.s))]=1;});
+    if(tm.run)set[periodKey(dateStr(tm.run.s))]=1;
+    if(!tmSelP||!set[tmSelP])tmSelP=periodKey(today());
+    var tb=$("tmTabs");tb.innerHTML="";
+    Object.keys(set).sort().reverse().forEach(function(k){
+      var b=document.createElement("button");b.type="button";b.className="tab";b.setAttribute("role","tab");
+      b.setAttribute("aria-selected",k===tmSelP?"true":"false");b.textContent=tabLabel(k);
+      b.onclick=function(){tmSelP=k;renderTmTabs();renderTm();};tb.appendChild(b);
+    });
+  }
+  function tmTotals(){
+    var r={route:0,work:0},by={};
+    function add(l){if(periodKey(dateStr(l.s))!==tmSelP)return;var ms=Math.max(0,l.e-l.s);if(l.t!=="route"&&l.t!=="work")return;r[l.t]+=ms;var o=by[l.d]||(by[l.d]={route:0,work:0});o[l.t]+=ms;}
+    tm.logs.forEach(add);
+    if(tm.run)add({d:tm.run.d,t:tm.run.t,s:tm.run.s,e:Date.now()});
+    return {r:r,by:by};
+  }
+  function renderTm(){
+    var T=tmTotals(),run=tm.run;
+    $("tmPeriod").textContent=tmSelP?"Période "+periodRange(tmSelP):"";
+    $("tRoute").textContent=dur(T.r.route);
+    $("tWork").textContent=dur(T.r.work);
+    $("tmSel").disabled=!!run;
+    var br=$("btnRoute"),bw=$("btnWork");
+    var onR=!!run&&run.t==="route",onW=!!run&&run.t==="work";
+    br.textContent=onR?"■ Arrêter le temps de route":"▶ Lancer le temps de route";
+    bw.textContent=onW?"■ Arrêter le temps de travail":"▶ Lancer le temps de travail";
+    br.className="tbtn"+(onR?" on":"");bw.className="tbtn"+(onW?" on":"");
+    $("tmLive").textContent=run?((run.t==="route"?"Route":"Travail")+" en cours vers "+run.d+" : "+dur(Date.now()-run.s)):"";
+    var names=Object.keys(T.by).sort(function(a,b){return a.localeCompare(b,"fr");});
+    var ul=$("tmList");ul.innerHTML="";
+    names.forEach(function(n){var o=T.by[n];ul.appendChild(line(n,"Route "+dur(o.route)+"  ·  Travail "+dur(o.work),""));});
+    $("tmEmpty").style.display=names.length?"none":"block";
+    $("tmReset").style.display=(names.length||run)?"block":"none";
+  }
+  function tmToggle(type){
+    var now=Date.now();
+    if(tm.run){
+      var cur=tm.run;
+      tm.logs.push({d:cur.d,t:cur.t,s:cur.s,e:now});
+      tm.run=null;
+      if(cur.t!==type)tm.run={d:cur.d,t:type,s:now};
+    }else{
+      var d=$("tmSel").value;
+      if(!d){$("tmSel").focus();return;}
+      tm.run={d:d,t:type,s:now};
+    }
+    saveTm();renderTmTabs();renderTm();
+  }
+  function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+  function fmt(n){return (Math.round(n*10)/10).toLocaleString("fr-FR");}
+  function eur(n){return n.toLocaleString("fr-FR",{style:"currency",currency:"EUR"});}
+  function fmtDate(s){var p=s.split("-");return p.length===3?p[2]+"/"+p[1]+"/"+p[0]:s;}
+  function monthLabel(k){var p=k.split("-");var l=new Date(+p[0],+p[1]-1,1).toLocaleDateString("fr-FR",{month:"long",year:"numeric"});return l.charAt(0).toUpperCase()+l.slice(1);}
+  function periodKey(s){var p=s.split("-"),y=+p[0],m=+p[1],d=+p[2];if(d>=20){m++;if(m>12){m=1;y++;}}return y+"-"+String(m).padStart(2,"0");}
+  function periodRange(k){var p=k.split("-"),y=+p[0],m=+p[1],py=y,pm=m-1;if(pm<1){pm=12;py--;}return "du 20/"+String(pm).padStart(2,"0")+"/"+py+" au 19/"+String(m).padStart(2,"0")+"/"+y;}
+  function tabLabel(k){var p=k.split("-");return new Date(+p[0],+p[1]-1,1).toLocaleDateString("fr-FR",{month:"short",year:"numeric"});}
+  function ik(d){return Math.round(d*cfg.price*100)/100;}
+  function group(keyLen){
+    var g={};
+    trips.forEach(function(t){var k=keyLen===7?periodKey(t.date):t.date.slice(0,keyLen);g[k]=(g[k]||0)+t.km;});
+    return Object.keys(g).sort().reverse().map(function(k){return {key:k,km:g[k]};});
+  }
+  function line(main,sub,right,rightSub){
+    var li=document.createElement("li");
+    var info=document.createElement("div");info.className="info";
+    var a=document.createElement("div");a.className="dest";a.textContent=main;info.appendChild(a);
+    if(sub){var b=document.createElement("div");b.className="date";b.textContent=sub;info.appendChild(b);}
+    var k=document.createElement("div");k.className="km";k.textContent=right;
+    if(rightSub){var s=document.createElement("small");s.textContent=rightSub;k.appendChild(s);}
+    li.appendChild(info);li.appendChild(k);
+    return li;
+  }
+  function render(){
+    var sorted=trips.slice().sort(function(a,b){var r=a.date<b.date?1:a.date>b.date?-1:0;return cfg.asc?-r:r;});
+    $("sortBtn").textContent=cfg.asc?"Tri : du plus ancien au plus récent":"Tri : du plus récent au plus ancien";
+    var gs7=group(7);
+    if(!gs7.some(function(g){return g.key===selP;}))selP=gs7.length?gs7[0].key:"";
+    var tabKeys=gs7.map(function(g){return g.key;});
+    if(cfg.asc)tabKeys.reverse();
+    var tb=$("tabs");tb.innerHTML="";
+    tabKeys.forEach(function(k){
+      var b=document.createElement("button");b.type="button";b.className="tab";b.setAttribute("role","tab");
+      b.setAttribute("aria-selected",k===selP?"true":"false");b.textContent=tabLabel(k);
+      b.onclick=function(){selP=k;render();};tb.appendChild(b);
+    });
+    var cg=gs7.filter(function(g){return g.key===selP;})[0];
+    $("periodInfo").textContent=cg?("Période "+periodRange(selP)+" : "+fmt(cg.km)+" km"):"";
+    var list=$("list");list.innerHTML="";
+    var sum=0;
+    sorted.forEach(function(t){
+      sum+=t.km;
+      if(periodKey(t.date)!==selP)return;
+      var li=line(t.dest,fmtDate(t.date),fmt(t.km)+" km",cfg.price>0?eur(ik(t.km)):"");
+      var fs=document.createElement("small");fs.className="fuel";fs.textContent=eur(t.km*0.08);
+      li.querySelector(".km").appendChild(fs);
+      if(cfg.price>0){var gs=document.createElement("small");gs.className="gain";gs.textContent=eur(ik(t.km)-t.km*0.08);li.querySelector(".km").appendChild(gs);}
+      if(editing===t){
+        var kc=li.querySelector(".km");kc.innerHTML="";kc.style.minWidth="110px";
+        var inp=document.createElement("input");inp.type="number";inp.inputMode="decimal";inp.min="0";inp.step="0.1";inp.value=t.km;inp.style.cssText="width:100px;margin:0 0 6px;padding:8px";inp.setAttribute("aria-label","Kilomètres");
+        var ok=document.createElement("button");ok.type="button";ok.textContent="OK";ok.className="add";ok.style.cssText="padding:8px;font-size:15px";
+        var commit=function(){var v=parseFloat(String(inp.value).replace(",","."));if(isNaN(v)||v<=0){inp.focus();return;}t.km=v;editing=null;save();render();};
+        ok.onclick=commit;inp.onkeydown=function(e){if(e.key==="Enter")commit();else if(e.key==="Escape"){editing=null;render();}};
+        var cn=document.createElement("button");cn.type="button";cn.textContent="Annuler";cn.className="sec";cn.style.cssText="display:block;padding:8px;font-size:15px;margin:0;border-width:1px";
+        cn.onclick=function(){editing=null;render();};
+        var bar=document.createElement("div");bar.style.cssText="display:flex;gap:10px;margin-top:4px";
+        bar.appendChild(cn);bar.appendChild(ok);
+        kc.style.minWidth="190px";
+        kc.appendChild(inp);kc.appendChild(bar);
+        setTimeout(function(){inp.focus();inp.select();},0);
+      }else{
+        var eb=document.createElement("button");eb.type="button";eb.className="del";eb.style.color="var(--accent)";eb.style.fontSize="18px";eb.textContent="✎";
+        eb.setAttribute("aria-label","Modifier les kilomètres vers "+t.dest);
+        eb.onclick=function(){editing=t;render();};
+        li.appendChild(eb);
+      }
+      var b=document.createElement("button");b.className="del";b.type="button";b.textContent="×";
+      b.setAttribute("aria-label","Supprimer le déplacement vers "+t.dest);
+      b.onclick=function(){trips.splice(trips.indexOf(t),1);save();render();};
+      if(editing!==t)li.appendChild(b);
+      list.appendChild(li);
+    });
+    var ml=$("months");ml.innerHTML="";
+    group(7).forEach(function(m){ml.appendChild(line(monthLabel(m.key),periodRange(m.key),fmt(m.km)+" km"));});
+    var yl=$("years");yl.innerHTML="";
+    yl.appendChild(line("Montant à rembourser",fmt(sum)+" km × "+cfg.price.toLocaleString("fr-FR",{maximumFractionDigits:3})+" €/km",eur(ik(sum))));
+    var fl=line("","",eur(sum*0.08));fl.querySelector(".km").classList.add("fuel");yl.appendChild(fl);
+    if(cfg.price>0){var gl=line("","",eur(ik(sum)-sum*0.08));gl.querySelector(".km").classList.add("gain");yl.appendChild(gl);}
+    $("total").textContent=fmt(sum);
+    $("count").textContent=trips.length===0?"Aucun déplacement":trips.length+(trips.length>1?" déplacements":" déplacement");
+    var has=trips.length>0;
+    $("empty").style.display=has?"none":"block";
+    $("emptyM").style.display=has?"none":"block";
+    $("reset").style.display=has?"block":"none";
+    $("export").style.display=(has&&dl)?"block":"none";
+  }
+  $("add").onclick=function(){
+    var isNew=$("destSel").value==="__new__";
+    var dest=isNew?$("dest").value.trim():$("destSel").value;
+    var km=parseFloat(String($("km").value).replace(",","."));
+    if(!dest){(isNew?$("dest"):$("destSel")).focus();return;}
+    if(isNaN(km)||km<=0){$("km").focus();return;}
+    if(isNew){
+      var ex=destList().filter(function(d){return d.toLowerCase()===dest.toLowerCase();})[0];
+      if(ex)dest=ex;else{dests.push(dest);saveDests();}
+    }
+    trips.push({dest:dest,km:km,date:$("date").value||today()});
+    save();
+    $("dest").value="";$("km").value="";$("date").value=today();
+    fillSel("");render();
+  };
+  $("price").oninput=function(){var v=parseFloat(String(this.value).replace(",","."));cfg.price=(isNaN(v)||v<0)?0:v;saveCfg();render();};
+  $("reset").onclick=function(){
+    var b=this;
+    if(!b.dataset.arm){
+      b.dataset.arm="1";b.textContent="Touchez encore pour tout effacer";
+      setTimeout(function(){delete b.dataset.arm;b.textContent="Tout effacer";},4000);
+      return;
+    }
+    delete b.dataset.arm;b.textContent="Tout effacer";
+    trips=[];save();render();
+  };
+  $("export").onclick=function(){
+    if(!dl)return;
+    var sorted=trips.slice().sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0;});
+    var wb,name="deplacements-"+today();
+    var s1=[["Date","Destination","Kilomètres"]].concat(sorted.map(function(t){return [fmtDate(t.date),t.dest,t.km];}));
+    var s2=[["Mois","Période","Kilomètres"]].concat(group(7).reverse().map(function(m){return [monthLabel(m.key),periodRange(m.key),Math.round(m.km*10)/10];}));
+    var tot=trips.reduce(function(a,t){return a+t.km;},0);
+    var s3=[["Total km","Prix au km (€)","Montant (€)"],[Math.round(tot*10)/10,cfg.price,ik(tot)]];
+    var p;
+    if(window.XLSX){
+      wb=XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(s1),"Déplacements");
+      XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(s2),"Totaux mensuels");
+      XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(s3),"Indemnités");
+      p=dl.save({filename:name+".xlsx",data:XLSX.write(wb,{type:"array",bookType:"xlsx"})});
+    }else{
+      var csv=s1.map(function(r){return r.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"';}).join(";");}).join("\r\n");
+      p=dl.save({filename:name+".csv",data:"\ufeff"+csv});
+    }
+    p.catch(function(){});
+  };
+  function bkMsg(t,e){var m=$("bkMsg");m.textContent=t;m.style.color=e?"var(--danger)":"var(--muted)";}
+  function bkData(){return JSON.stringify({app:"deplacements-pro",v:1,date:today(),trips:trips,cfg:cfg,dests:dests,tm:tm});}
+  $("bkExp").onclick=function(){
+    if(!dl){bkMsg("Téléchargement indisponible ici : utilisez « Copier la sauvegarde ».",1);return;}
+    dl.save({filename:"sauvegarde-deplacements-"+today()+".json",data:bkData()}).then(function(){bkMsg("Sauvegarde exportée.");}).catch(function(){});
+  };
+  $("bkCopy").onclick=function(){
+    var txt=bkData(),ta=$("bkTxt");
+    function fb(){ta.value=txt;ta.focus();ta.select();bkMsg("Texte prêt : sélectionnez-le et copiez-le.");}
+    try{navigator.clipboard.writeText(txt).then(function(){bkMsg("Sauvegarde copiée. Collez-la dans une note ou un message pour la garder.");},fb);}catch(e){fb();}
+  };
+  $("bkFile").onchange=function(){
+    var f=this.files&&this.files[0];if(!f)return;
+    var r=new FileReader();
+    r.onload=function(){$("bkTxt").value=String(r.result);bkMsg("Fichier chargé. Touchez « Importer » pour l’appliquer.");};
+    r.onerror=function(){bkMsg("Lecture du fichier impossible.",1);};
+    r.readAsText(f);
+  };
+  $("bkImp").onclick=function(){
+    var b=this,o;
+    try{o=JSON.parse($("bkTxt").value);}catch(e){bkMsg("Texte de sauvegarde invalide.",1);return;}
+    if(!o||o.app!=="deplacements-pro"||!Array.isArray(o.trips)){bkMsg("Ce n’est pas une sauvegarde de Mes déplacements.",1);return;}
+    if(!b.dataset.arm){b.dataset.arm="1";b.textContent="Touchez encore : remplace les données actuelles";setTimeout(function(){delete b.dataset.arm;b.textContent="Importer";},4000);return;}
+    delete b.dataset.arm;b.textContent="Importer";
+    trips=o.trips.filter(function(t){return t&&typeof t.dest==="string"&&typeof t.km==="number"&&typeof t.date==="string";});
+    cfg={price:(o.cfg&&typeof o.cfg.price==="number"&&o.cfg.price>=0)?o.cfg.price:0,asc:!!(o.cfg&&o.cfg.asc)};
+    dests=Array.isArray(o.dests)?o.dests.filter(function(x){return typeof x==="string";}):[];
+    trips.forEach(function(t){if(!dests.some(function(d){return d.toLowerCase()===t.dest.toLowerCase();}))dests.push(t.dest);});
+    tm={logs:(o.tm&&Array.isArray(o.tm.logs))?o.tm.logs:[],run:(o.tm&&o.tm.run&&o.tm.run.d&&o.tm.run.t&&o.tm.run.s)?o.tm.run:null};
+    save();saveCfg();saveDests();saveTm();
+    $("price").value=cfg.price||"";$("bkTxt").value="";$("bkFile").value="";
+    fillSel("");render();
+    bkMsg("Import terminé : "+trips.length+" déplacement"+(trips.length>1?"s":"")+" restauré"+(trips.length>1?"s":"")+".");
+  };
+  $("date").value=today();
+  load();loadTm();
+  if(cfg.price)$("price").value=cfg.price;
+  loadDests();fillSel("");
+  $("destSel").onchange=function(){syncNew(true);};
+  $("sortBtn").onclick=function(){cfg.asc=!cfg.asc;saveCfg();render();};
+  function showTab(t){
+    $("pageGen").hidden=t!=="gen";$("pageKm").hidden=t!=="km";
+    $("navGen").setAttribute("aria-selected",t==="gen"?"true":"false");
+    $("navKm").setAttribute("aria-selected",t==="km"?"true":"false");
+  }
+  $("navGen").onclick=function(){showTab("gen");};
+  $("navKm").onclick=function(){showTab("km");};
+  $("btnRoute").onclick=function(){tmToggle("route");};
+  $("btnWork").onclick=function(){tmToggle("work");};
+  $("tmReset").onclick=function(){
+    var b=this;
+    if(!b.dataset.arm){
+      b.dataset.arm="1";b.textContent="Touchez encore pour tout remettre à zéro";
+      setTimeout(function(){delete b.dataset.arm;b.textContent="Remettre les chronos à zéro";},4000);
+      return;
+    }
+    delete b.dataset.arm;b.textContent="Remettre les chronos à zéro";
+    tm={logs:[],run:null};saveTm();fillTmSel();
+  };
+  showTab("gen");
+  setInterval(function(){if(!$("pageGen").hidden)renderTm();},1000);
+  $("manage").onclick=function(){var u=$("destMng");u.hidden=!u.hidden;this.textContent=u.hidden?"Gérer les destinations":"Fermer la gestion des destinations";};
+  render();
+  try{
+    if(window.claude&&window.claude.use){
+      window.claude.use("downloads").then(function(d){dl=d||null;render();}).catch(function(){});
+    }
+  }catch(e){}
+  try{
+    var C=window.Capacitor;
+    if(!dl&&C&&C.isNativePlatform&&C.isNativePlatform()){
+      var b64=function(data){
+        var u=typeof data==="string"?new TextEncoder().encode(data):new Uint8Array(data),s="",i;
+        for(i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));
+        return btoa(s);
+      };
+      dl={save:function(o){
+        var P=C.Plugins;
+        return P.Filesystem.writeFile({path:o.filename,data:b64(o.data),directory:"CACHE"})
+          .then(function(r){return P.Share.share({title:o.filename,url:r.uri});});
+      }};
+      render();
+    }
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
